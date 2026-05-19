@@ -11,4 +11,4 @@ dependencyResolutionManagement {
     }
 }
 rootProject.name = "parser"
-include(":protocol", ":m3u")
+include(":protocol", ":m3u", ":xtream")

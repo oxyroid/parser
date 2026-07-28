@@ -2,6 +2,7 @@ package dev.oxyroid.parser.xtream
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 import okhttp3.OkHttpClient
 import okhttp3.mockwebserver.MockResponse
@@ -96,7 +97,86 @@ class XtreamParserImplTest {
         assertTrue(xmlUrl.contains("xmltv.php"))
     }
 
+    @Test
+    fun getXtreamOutput_shouldFailWhenRequiredCategoryEndpointFails() {
+        val server = MockWebServer()
+        server.enqueue(MockResponse().setBody(INFO_RESPONSE))
+        server.enqueue(MockResponse().setResponseCode(503))
+        server.start()
+        try {
+            val parser = XtreamParserImpl(OkHttpClient())
+
+            assertFailsWith<IllegalStateException> {
+                runBlockingOrThrow {
+                    parser.getXtreamOutput(input(server, XtreamInput.TYPE_LIVE))
+                }
+            }
+        } finally {
+            server.shutdown()
+        }
+    }
+
+    @Test
+    fun parse_shouldFailAfterPartialResponseWhenAnotherRequiredEndpointFails() {
+        val server = MockWebServer()
+        server.enqueue(MockResponse().setBody("[]"))
+        server.enqueue(MockResponse().setResponseCode(502))
+        server.start()
+        try {
+            val parser = XtreamParserImpl(OkHttpClient())
+
+            assertFailsWith<IllegalStateException> {
+                parser.parse(input(server, type = null)).toList()
+            }
+        } finally {
+            server.shutdown()
+        }
+    }
+
+    @Test
+    fun parse_shouldFailWhenRequiredEndpointHasEmptyBody() {
+        val server = MockWebServer()
+        server.enqueue(MockResponse().setBody(""))
+        server.start()
+        try {
+            val parser = XtreamParserImpl(OkHttpClient())
+
+            assertFailsWith<IllegalStateException> {
+                parser.parse(input(server, XtreamInput.TYPE_LIVE)).toList()
+            }
+        } finally {
+            server.shutdown()
+        }
+    }
+
+    private fun input(
+        server: MockWebServer,
+        type: String?,
+    ) = XtreamInput(
+        basicUrl = server.url("/").toString().removeSuffix("/"),
+        username = "demo",
+        password = "pwd",
+        type = type,
+    )
+
     private fun <T> runBlockingOrThrow(block: suspend () -> T): T {
         return kotlinx.coroutines.runBlocking { block() }
+    }
+
+    private companion object {
+        val INFO_RESPONSE = """
+            {
+              "user_info": {
+                "username": "demo",
+                "status": "Active",
+                "allowed_output_formats": ["ts"]
+              },
+              "server_info": {
+                "server_protocol": "http",
+                "port": "80",
+                "https_port": "443"
+              }
+            }
+        """.trimIndent()
     }
 }

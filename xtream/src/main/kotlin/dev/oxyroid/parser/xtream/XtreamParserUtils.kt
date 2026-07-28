@@ -14,36 +14,28 @@ internal class XtreamParserUtils(
     private val okHttpClient: OkHttpClient,
 ) {
     @OptIn(ExperimentalSerializationApi::class)
-    suspend inline fun <reified T> newCall(url: String): T? = withContext(Dispatchers.IO) {
-        okHttpClient.newCall(Request.Builder().url(url).build())
-            .execute()
-            .use { response ->
-                if (!response.isSuccessful) return@withContext null
-                response.body?.byteStream()?.use { input ->
-                    json.decodeFromStream<T>(input)
-                }
-            }
-    }
-
-    @OptIn(ExperimentalSerializationApi::class)
     suspend inline fun <reified T> newCallOrThrow(url: String): T =
         withContext(Dispatchers.IO) {
             okHttpClient.newCall(Request.Builder().url(url).build())
                 .execute()
                 .use { response ->
                     check(response.isSuccessful) { "Request failed: ${response.code}" }
-                    response.body?.byteStream()?.use { input ->
+                    val body = response.body ?: error("Empty response body")
+                    check(!body.source().exhausted()) { "Empty response body" }
+                    body.byteStream().use { input ->
                         json.decodeFromStream<T>(input)
-                    } ?: error("Empty response body")
+                    }
                 }
         }
 
     @OptIn(ExperimentalSerializationApi::class)
-    inline fun <reified T> newSequenceCall(url: String): Sequence<T> = sequence {
+    inline fun <reified T> newSequenceCallOrThrow(url: String): Sequence<T> = sequence {
         val call = okHttpClient.newCall(Request.Builder().url(url).build())
         call.execute().use { response ->
-            if (!response.isSuccessful) return@use
-            response.body?.byteStream()?.use { input ->
+            check(response.isSuccessful) { "Request failed: ${response.code}" }
+            val body = response.body ?: error("Empty response body")
+            check(!body.source().exhausted()) { "Empty response body" }
+            body.byteStream().use { input ->
                 json.decodeToSequence<T>(input).forEach { item ->
                     yield(item)
                 }

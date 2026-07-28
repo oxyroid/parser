@@ -27,7 +27,7 @@ class XtreamParserImpl @Inject constructor(
     override suspend fun getInfo(input: XtreamInput): XtreamInfo {
         val (basicUrl, username, password, _) = input
         val infoUrl = XtreamParser.createInfoUrl(basicUrl, username, password)
-        return checkNotNull(utils.newCall<XtreamInfo>(infoUrl))
+        return utils.newCallOrThrow(infoUrl)
     }
 
     override fun parse(input: XtreamInput): Sequence<XtreamData> = sequence {
@@ -42,7 +42,7 @@ class XtreamParserImpl @Inject constructor(
                 password,
                 XtreamParser.Action.GET_LIVE_STREAMS,
             )
-            yieldAll(utils.newSequenceCall<XtreamLive>(liveStreamsUrl))
+            yieldAll(utils.newSequenceCallOrThrow<XtreamLive>(liveStreamsUrl))
         }
         if (requiredVods) {
             val vodStreamsUrl = XtreamParser.createActionUrl(
@@ -51,7 +51,7 @@ class XtreamParserImpl @Inject constructor(
                 password,
                 XtreamParser.Action.GET_VOD_STREAMS,
             )
-            yieldAll(utils.newSequenceCall<XtreamVod>(vodStreamsUrl))
+            yieldAll(utils.newSequenceCallOrThrow<XtreamVod>(vodStreamsUrl))
         }
         if (requiredSeries) {
             val seriesStreamsUrl = XtreamParser.createActionUrl(
@@ -60,7 +60,7 @@ class XtreamParserImpl @Inject constructor(
                 password,
                 XtreamParser.Action.GET_SERIES_STREAMS,
             )
-            yieldAll(utils.newSequenceCall<XtreamSerial>(seriesStreamsUrl))
+            yieldAll(utils.newSequenceCallOrThrow<XtreamSerial>(seriesStreamsUrl))
         }
     }
 
@@ -88,18 +88,18 @@ class XtreamParserImpl @Inject constructor(
             password,
             XtreamParser.Action.GET_SERIES_CATEGORIES,
         )
-        val info: XtreamInfo = utils.newCall(infoUrl) ?: return XtreamOutput()
+        val info: XtreamInfo = utils.newCallOrThrow(infoUrl)
         val allowedOutputFormats = info.userInfo.allowedOutputFormats
         val serverProtocol = info.serverInfo.serverProtocol ?: "http"
         val port = info.serverInfo.port?.toIntOrNull()
         val httpsPort = info.serverInfo.httpsPort?.toIntOrNull()
 
         val liveCategories: List<XtreamCategory> =
-            if (requiredLives) utils.newCall(liveCategoriesUrl) ?: emptyList() else emptyList()
+            if (requiredLives) utils.newCallOrThrow(liveCategoriesUrl) else emptyList()
         val vodCategories: List<XtreamCategory> =
-            if (requiredVods) utils.newCall(vodCategoriesUrl) ?: emptyList() else emptyList()
+            if (requiredVods) utils.newCallOrThrow(vodCategoriesUrl) else emptyList()
         val serialCategories: List<XtreamCategory> =
-            if (requiredSeries) utils.newCall(serialCategoriesUrl) ?: emptyList() else emptyList()
+            if (requiredSeries) utils.newCallOrThrow(serialCategoriesUrl) else emptyList()
 
         return XtreamOutput(
             liveCategories = liveCategories,
